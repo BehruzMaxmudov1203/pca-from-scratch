@@ -13,7 +13,7 @@ if sys.platform.startswith('win'):
 
 import numpy as np
 from models import PCA
-from utils import get_dataset, get_dataset_info, standardize_custom, print_dataset_stats
+from utils import get_dataset, get_dataset_info, standardize_custom
 from visualization import plot_all_pca_results
 
 
