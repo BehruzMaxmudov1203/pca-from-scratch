@@ -1,5 +1,5 @@
 # ============================================
-# visualize.py - Grafiklar va vizualizatsiya
+# visualize.py - Plots and visualisation
 # ============================================
 
 import matplotlib.pyplot as plt
@@ -71,7 +71,7 @@ def plot_pca_3d(X_pca, y, class_names, title='PCA 3D Projection', save_path=None
 
 
 def plot_explained_variance(pca, title='Explained Variance', save_path=None, show_plot=True):
-    """Varians grafigi"""
+    """Explained variance per component and cumulative explained variance."""
     plt.figure(figsize=(10, 6))
 
     n_components = len(pca.explained_variance_ratio)
@@ -81,13 +81,13 @@ def plot_explained_variance(pca, title='Explained Variance', save_path=None, sho
             pca.explained_variance_ratio,
             alpha=0.7, color='steelblue', label='Individual')
 
-    # Cumulativ plot
+    # Cumulative plot
     cumsum = pca.get_cumulative_variance()
     plt.plot(range(1, n_components + 1),
              cumsum, 'ro-', linewidth=2,
              label='Cumulative', markersize=8)
 
-    # 95% chizig'i
+    # 95% threshold line
     plt.axhline(y=0.95, color='green', linestyle='--',
                 alpha=0.5, label='95% threshold')
 
@@ -106,7 +106,7 @@ def plot_explained_variance(pca, title='Explained Variance', save_path=None, sho
 
 
 def plot_feature_importance(importance, feature_names, title='Feature Importance', save_path=None, show_plot=True):
-    """Xususiyatlarning ahamiyati"""
+    """Bar chart of feature importance scores."""
     plt.figure(figsize=(10, 6))
 
     names = list(importance.keys())
@@ -114,8 +114,8 @@ def plot_feature_importance(importance, feature_names, title='Feature Importance
 
     plt.bar(names, values, color='steelblue', alpha=0.7)
     plt.xticks(rotation=45, ha='right', fontsize=9)
-    plt.xlabel('Xususiyatlar', fontsize=12)
-    plt.ylabel('Ahamiyat', fontsize=12)
+    plt.xlabel('Feature', fontsize=12)
+    plt.ylabel('Importance', fontsize=12)
     plt.title(title, fontsize=14)
     plt.grid(axis='y', alpha=0.3)
     plt.tight_layout()
@@ -129,7 +129,7 @@ def plot_feature_importance(importance, feature_names, title='Feature Importance
 
 def plot_original_vs_reconstructed(X_original, X_reconstructed,
                                    title='Original vs Reconstructed', n_samples=5, save_path=None, show_plot=True):
-    """Original va rekonstruksiyani solishtirish"""
+    """Compare original samples with their reconstructions."""
     plt.figure(figsize=(12, 4))
 
     for i in range(min(n_samples, len(X_original))):
@@ -164,7 +164,7 @@ def plot_original_vs_reconstructed(X_original, X_reconstructed,
 
 
 def plot_components_heatmap(pca, feature_names, title='PCA Components Matrix', save_path=None, show_plot=True):
-    """PCA komponentalari heatmap"""
+    """Heatmap of the PCA loadings."""
     plt.figure(figsize=(10, 6))
 
     im = plt.imshow(pca.components, cmap='RdBu', aspect='auto', vmin=-1, vmax=1)
@@ -174,7 +174,7 @@ def plot_components_heatmap(pca, feature_names, title='PCA Components Matrix', s
     plt.yticks(range(pca.n_components), [f'PC{i + 1}' for i in range(pca.n_components)])
     plt.title(title, fontsize=14)
 
-    # Qiymatlarni yozish
+    # Write the values
     for i in range(pca.components.shape[0]):
         for j in range(pca.components.shape[1]):
             plt.text(j, i, f'{pca.components[i, j]:.2f}',
@@ -193,12 +193,12 @@ def plot_components_heatmap(pca, feature_names, title='PCA Components Matrix', s
 def plot_all_pca_results(pca_2d, pca_3d, X_pca_2d, X_pca_3d,
                          y, class_names, feature_names, X_scaled, X_reconstructed,
                          save_dir='plots', show_plots=True):
-    """Barcha PCA grafiklarini chizish va saqlash"""
+    """Draw and save all PCA plots."""
     import os
     if save_dir:
         os.makedirs(save_dir, exist_ok=True)
 
-    print("\n🎨 Grafiklar chizilmoqda...")
+    print("\nDrawing plots...")
 
     # 1. PCA 2D
     save_2d = os.path.join(save_dir, 'pca_2d_projection.png') if save_dir else None
@@ -227,6 +227,6 @@ def plot_all_pca_results(pca_2d, pca_3d, X_pca_2d, X_pca_3d,
     plot_components_heatmap(pca_2d, feature_names, 'PCA Components Matrix (2D)', save_path=save_heatmap, show_plot=show_plots)
 
     if save_dir:
-        print(f"✅ Grafiklar '{save_dir}' papkasiga saqlandi!")
+        print(f"Plots saved to '{save_dir}'.")
     else:
-        print("✅ Grafiklar tayyor!")
+        print("Plots ready.")
