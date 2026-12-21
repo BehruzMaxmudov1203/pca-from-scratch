@@ -1,0 +1,76 @@
+{
+  "dataset": {
+    "name": "iris",
+    "source": "scikit-learn bundled dataset (sklearn.datasets.load_iris)",
+    "n_samples": 150,
+    "n_features": 4,
+    "feature_names": [
+      "sepal length (cm)",
+      "sepal width (cm)",
+      "petal length (cm)",
+      "petal width (cm)"
+    ]
+  },
+  "preprocessing": "z-score standardisation of all samples (population std); PCA is unsupervised and no train/test split is used",
+  "method": "SVD of the mean-centred data; variances S**2 / (n - 1)",
+  "explained_variance_ratio": [
+    0.729624,
+    0.228508,
+    0.036689,
+    0.005179
+  ],
+  "cumulative_explained_variance_ratio": [
+    0.729624,
+    0.958132,
+    0.994821,
+    1.0
+  ],
+  "explained_variance": [
+    2.938085,
+    0.920165,
+    0.147742,
+    0.020854
+  ],
+  "components": {
+    "2": {
+      "cumulative_explained_variance_ratio": 0.958132,
+      "reconstruction_mse": 0.041868
+    },
+    "3": {
+      "cumulative_explained_variance_ratio": 0.994821,
+      "reconstruction_mse": 0.005179
+    },
+    "4": {
+      "cumulative_explained_variance_ratio": 1.0,
+      "reconstruction_mse": 0.0
+    }
+  },
+  "loadings_2d": {
+    "PC1": {
+      "sepal length (cm)": 0.521066,
+      "sepal width (cm)": -0.269347,
+      "petal length (cm)": 0.580413,
+      "petal width (cm)": 0.564857
+    },
+    "PC2": {
+      "sepal length (cm)": 0.377418,
+      "sepal width (cm)": 0.923296,
+      "petal length (cm)": 0.024492,
+      "petal width (cm)": 0.066942
+    }
+  },
+  "feature_importance_2d": {
+    "sum_abs_loadings": {
+      "sepal length (cm)": 0.269991,
+      "sepal width (cm)": 0.358385,
+      "petal length (cm)": 0.181772,
+      "petal width (cm)": 0.189853
+    },
+    "variance_weighted": {
+      "sepal length (cm)": 0.240728,
+      "sepal width (cm)": 0.258555,
+      "petal length (cm)": 0.256679,
+      "petal width (cm)": 0.244037
+    }
+  }
+}
