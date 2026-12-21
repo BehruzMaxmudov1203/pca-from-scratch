@@ -4,7 +4,6 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
-from mpl_toolkits.mplot3d import Axes3D
 
 
 def plot_pca_2d(X_pca, y, class_names, title='PCA 2D Projection', save_path=None, show_plot=True):
@@ -164,22 +163,23 @@ def plot_original_vs_reconstructed(X_original, X_reconstructed,
 
 
 def plot_components_heatmap(pca, feature_names, title='PCA Components Matrix', save_path=None, show_plot=True):
-    """Heatmap of the PCA loadings."""
+    """Heatmap of the PCA loadings: one row per component, one column per feature."""
+    loadings = pca.components_  # shape (n_components, n_features)
     plt.figure(figsize=(10, 6))
 
-    im = plt.imshow(pca.components, cmap='RdBu', aspect='auto', vmin=-1, vmax=1)
+    im = plt.imshow(loadings, cmap='RdBu', aspect='auto', vmin=-1, vmax=1)
     plt.colorbar(im)
 
     plt.xticks(range(len(feature_names)), feature_names, rotation=45, ha='right')
-    plt.yticks(range(pca.n_components), [f'PC{i + 1}' for i in range(pca.n_components)])
+    plt.yticks(range(loadings.shape[0]), [f'PC{i + 1}' for i in range(loadings.shape[0])])
     plt.title(title, fontsize=14)
 
     # Write the values
-    for i in range(pca.components.shape[0]):
-        for j in range(pca.components.shape[1]):
-            plt.text(j, i, f'{pca.components[i, j]:.2f}',
+    for i in range(loadings.shape[0]):
+        for j in range(loadings.shape[1]):
+            plt.text(j, i, f'{loadings[i, j]:.2f}',
                      ha="center", va="center",
-                     color="white" if abs(pca.components[i, j]) > 0.5 else "black")
+                     color="white" if abs(loadings[i, j]) > 0.5 else "black")
 
     plt.tight_layout()
     if save_path:
