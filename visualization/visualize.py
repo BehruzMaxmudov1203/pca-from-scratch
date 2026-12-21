@@ -104,7 +104,8 @@ def plot_explained_variance(pca, title='Explained Variance', save_path=None, sho
         plt.close()
 
 
-def plot_feature_importance(importance, feature_names, title='Feature Importance', save_path=None, show_plot=True):
+def plot_feature_importance(importance, feature_names, title='Feature Importance', save_path=None,
+                            show_plot=True):
     """Bar chart of feature importance scores."""
     plt.figure(figsize=(10, 6))
 
@@ -127,7 +128,8 @@ def plot_feature_importance(importance, feature_names, title='Feature Importance
 
 
 def plot_original_vs_reconstructed(X_original, X_reconstructed,
-                                   title='Original vs Reconstructed', n_samples=5, save_path=None, show_plot=True):
+                                   title='Original vs Reconstructed', n_samples=5, save_path=None,
+                                   show_plot=True):
     """Compare original samples with their reconstructions."""
     plt.figure(figsize=(12, 4))
 
@@ -162,7 +164,8 @@ def plot_original_vs_reconstructed(X_original, X_reconstructed,
         plt.close()
 
 
-def plot_components_heatmap(pca, feature_names, title='PCA Components Matrix', save_path=None, show_plot=True):
+def plot_components_heatmap(pca, feature_names, title='PCA Components Matrix', save_path=None,
+                            show_plot=True):
     """Heatmap of the PCA loadings: one row per component, one column per feature."""
     loadings = pca.components_  # shape (n_components, n_features)
     plt.figure(figsize=(10, 6))
@@ -202,29 +205,35 @@ def plot_all_pca_results(pca_2d, pca_3d, X_pca_2d, X_pca_3d,
 
     # 1. PCA 2D
     save_2d = os.path.join(save_dir, 'pca_2d_projection.png') if save_dir else None
-    plot_pca_2d(X_pca_2d, y, class_names, 'PCA 2D - Iris Dataset', save_path=save_2d, show_plot=show_plots)
+    plot_pca_2d(X_pca_2d, y, class_names, 'PCA 2D - Iris Dataset', save_path=save_2d,
+                show_plot=show_plots)
 
     # 2. Explained variance (2D)
     save_var = os.path.join(save_dir, 'explained_variance.png') if save_dir else None
-    plot_explained_variance(pca_2d, 'Explained Variance (2D PCA)', save_path=save_var, show_plot=show_plots)
+    plot_explained_variance(pca_2d, 'Explained Variance (2D PCA)', save_path=save_var,
+                            show_plot=show_plots)
 
     # 3. Feature importance
     save_imp = os.path.join(save_dir, 'feature_importance.png') if save_dir else None
     importance = pca_2d.get_feature_importance(feature_names)
-    plot_feature_importance(importance, feature_names, 'Feature Importance (PCA 2D)', save_path=save_imp, show_plot=show_plots)
+    plot_feature_importance(importance, feature_names, 'Feature Importance (PCA 2D)',
+                            save_path=save_imp, show_plot=show_plots)
 
     # 4. Original vs Reconstructed
     save_recon = os.path.join(save_dir, 'original_vs_reconstructed.png') if save_dir else None
     plot_original_vs_reconstructed(X_scaled[:5], X_reconstructed[:5],
-                                   'Original vs Reconstructed (PCA 2D)', save_path=save_recon, show_plot=show_plots)
+                                   'Original vs Reconstructed (PCA 2D)', save_path=save_recon,
+                                   show_plot=show_plots)
 
     # 5. PCA 3D
     save_3d = os.path.join(save_dir, 'pca_3d_projection.png') if save_dir else None
-    plot_pca_3d(X_pca_3d, y, class_names, 'PCA 3D - Iris Dataset', save_path=save_3d, show_plot=show_plots)
+    plot_pca_3d(X_pca_3d, y, class_names, 'PCA 3D - Iris Dataset', save_path=save_3d,
+                show_plot=show_plots)
 
     # 6. Components heatmap
     save_heatmap = os.path.join(save_dir, 'components_heatmap.png') if save_dir else None
-    plot_components_heatmap(pca_2d, feature_names, 'PCA Components Matrix (2D)', save_path=save_heatmap, show_plot=show_plots)
+    plot_components_heatmap(pca_2d, feature_names, 'PCA Components Matrix (2D)',
+                            save_path=save_heatmap, show_plot=show_plots)
 
     if save_dir:
         print(f"Plots saved to '{save_dir}'.")
