@@ -159,15 +159,31 @@ class PCA:
         self._check_is_fitted()
         return np.cumsum(self.explained_variance_ratio_)
 
-    def get_feature_importance(self, feature_names=None):
-        """Sum of absolute loadings of each feature over the retained components.
+    def get_feature_importance(self, feature_names=None, weighted=False):
+        """Contribution of each original feature to the retained components.
 
-        Normalised to sum to 1. Every component counts equally, whatever its
-        explained variance. Returns a ``{name: score}`` dict when
-        ``feature_names`` is given, otherwise an array in feature order.
+        Parameters
+        ----------
+        feature_names : sequence of str, optional
+            If given, a ``{name: score}`` dict is returned, otherwise an array.
+        weighted : bool, default=False
+            ``False`` (the original definition): the sum of the absolute
+            loadings ``|components_|`` over the retained components,
+            normalised to sum to 1. Every component counts equally, whatever
+            its explained variance.
+            ``True``: the share of the retained variance attributable to each
+            feature, ``sum_k ratio_k * loading_kj**2`` normalised to sum to 1.
+
+        Returns
+        -------
+        dict or ndarray of shape (n_features,)
+            Scores that sum to 1, in the original feature order.
         """
         self._check_is_fitted()
-        importance = np.abs(self.components_).sum(axis=0)
+        if weighted:
+            importance = (self.explained_variance_ratio_[:, None] * self.components_**2).sum(axis=0)
+        else:
+            importance = np.abs(self.components_).sum(axis=0)
         importance = importance / np.sum(importance)
 
         if feature_names is not None:

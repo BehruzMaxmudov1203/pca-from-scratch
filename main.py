@@ -2,6 +2,9 @@
 # main.py - PCA on the Iris dataset
 # ============================================
 
+import argparse
+import json
+import os
 import sys
 
 # Avoid UnicodeEncodeError in Windows terminals
@@ -19,8 +22,59 @@ from utils import get_dataset, get_dataset_info, standardize_custom
 from visualization import plot_all_pca_results
 
 
-def main():
-    """Run PCA on the standardised Iris dataset and plot the results."""
+def _rounded(values, ndigits=6):
+    return [round(float(v), ndigits) for v in np.atleast_1d(values)]
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="PCA from scratch on the Iris dataset.")
+    parser.add_argument('--plots-dir', default='plots',
+                        help="directory for the PNG plots (default: plots)")
+    parser.add_argument('--metrics-file', default=os.path.join('reports', 'metrics.json'),
+                        help="where to write the computed numbers (default: reports/metrics.json)")
+    parser.add_argument('--no-plots', action='store_true', help="skip plotting")
+    return parser.parse_args(argv)
+
+
+def build_metrics_report(feature_names, X, pcas, mses, importance, importance_weighted):
+    """Every number reported in the README, as a JSON-serialisable dictionary."""
+    pca_all = pcas[X.shape[1]]
+    return {
+        'dataset': {
+            'name': 'iris',
+            'source': 'scikit-learn bundled dataset (sklearn.datasets.load_iris)',
+            'n_samples': int(X.shape[0]),
+            'n_features': int(X.shape[1]),
+            'feature_names': list(feature_names),
+        },
+        'preprocessing': 'z-score standardisation of all samples (population std); '
+                         'PCA is unsupervised and no train/test split is used',
+        'method': 'SVD of the mean-centred data; variances S**2 / (n - 1)',
+        'explained_variance_ratio': _rounded(pca_all.explained_variance_ratio_),
+        'cumulative_explained_variance_ratio': _rounded(pca_all.get_cumulative_variance()),
+        'explained_variance': _rounded(pca_all.explained_variance_),
+        'components': {
+            str(k): {
+                'cumulative_explained_variance_ratio': round(
+                    float(np.sum(pca.explained_variance_ratio_)), 6),
+                'reconstruction_mse': round(float(mses[k]), 6),
+            }
+            for k, pca in sorted(pcas.items())
+        },
+        'loadings_2d': {
+            f'PC{i + 1}': dict(zip(feature_names, _rounded(row), strict=True))
+            for i, row in enumerate(pcas[2].components_)
+        },
+        'feature_importance_2d': {
+            'sum_abs_loadings': {k: round(float(v), 6) for k, v in importance.items()},
+            'variance_weighted': {k: round(float(v), 6) for k, v in importance_weighted.items()},
+        },
+    }
+
+
+def main(argv=None):
+    """Run PCA on the standardised Iris dataset, write metrics and plot the results."""
+    args = parse_args(argv)
 
     print("=" * 70)
     print("PCA FROM SCRATCH - IRIS DATASET")
@@ -52,11 +106,13 @@ def main():
     X_pca_2d = pca_2d.fit_transform(X_scaled)
     pca_2d.print_summary()
 
-    # Feature importance
-    print("\n   Feature importance (2D PCA):")
+    # Feature importance: two definitions, see PCA.get_feature_importance
     importance = pca_2d.get_feature_importance(feature_names)
-    for name, imp in importance.items():
-        print(f"      {name:20s}: {imp:.4f}")
+    importance_weighted = pca_2d.get_feature_importance(feature_names, weighted=True)
+    print("\n   Feature importance (2D PCA):")
+    print(f"      {'feature':20s}  {'sum |loadings|':>14s}  {'variance-weighted':>17s}")
+    for name in feature_names:
+        print(f"      {name:20s}  {importance[name]:14.4f}  {importance_weighted[name]:17.4f}")
 
     # ============================================
     # 4. PCA 3D (4D -> 3D)
@@ -73,7 +129,7 @@ def main():
     print("\n5. Fitting PCA with all 4 components:")
 
     pca_4d = PCA(n_components=4)
-    pca_4d.fit_transform(X_scaled)
+    X_pca_4d = pca_4d.fit_transform(X_scaled)
     pca_4d.print_summary()
 
     # ============================================
@@ -83,6 +139,11 @@ def main():
 
     X_reconstructed = pca_2d.inverse_transform(X_pca_2d)
     mse = np.mean((X_scaled - X_reconstructed) ** 2)
+    mses = {
+        2: mse,
+        3: np.mean((X_scaled - pca_3d.inverse_transform(X_pca_3d)) ** 2),
+        4: np.mean((X_scaled - pca_4d.inverse_transform(X_pca_4d)) ** 2),
+    }
     print(f"   - MSE (mean squared error): {mse:.6f}")
 
     print("\n   First 3 samples (standardised):")
@@ -92,16 +153,27 @@ def main():
     print(f"   {X_reconstructed[:3].round(3)}")
 
     # ============================================
-    # 7. Plots
+    # 7. Metrics file and plots
     # ============================================
-    plot_all_pca_results(
-        pca_2d, pca_3d,
-        X_pca_2d, X_pca_3d,
-        y, class_names, feature_names,
-        X_scaled, X_reconstructed,
-        save_dir='plots',
-        show_plots=False  # do not open blocking plot windows
-    )
+    report = build_metrics_report(feature_names, X_scaled, {2: pca_2d, 3: pca_3d, 4: pca_4d},
+                                  mses, importance, importance_weighted)
+    metrics_dir = os.path.dirname(args.metrics_file)
+    if metrics_dir:
+        os.makedirs(metrics_dir, exist_ok=True)
+    with open(args.metrics_file, 'w', encoding='utf-8') as f:
+        json.dump(report, f, indent=2)
+        f.write('\n')
+    print(f"\nMetrics written to {args.metrics_file}")
+
+    if not args.no_plots:
+        plot_all_pca_results(
+            pca_2d, pca_3d,
+            X_pca_2d, X_pca_3d,
+            y, class_names, feature_names,
+            X_scaled, X_reconstructed,
+            save_dir=args.plots_dir,
+            show_plots=False  # do not open blocking plot windows
+        )
 
     # ============================================
     # 8. Summary
@@ -110,40 +182,40 @@ def main():
     print("SUMMARY")
     print("=" * 70)
 
+    def pct(value):
+        return f"{100 * value:.2f}%"
+
+    ranking = sorted(importance, key=importance.get, reverse=True)
+    ranking_weighted = sorted(importance_weighted, key=importance_weighted.get, reverse=True)
     print(f"""
-PCA RESULTS (Iris dataset):
+PCA RESULTS (Iris dataset, standardised features):
 
    1. 2D PCA (4D -> 2D):
-      - Explained variance: {pca_2d.explained_variance_ratio}
-      - Cumulative variance: {np.sum(pca_2d.explained_variance_ratio):.4f} (95.81%)
-      - MSE: {mse:.6f}
+      - Explained variance ratio: {pca_2d.explained_variance_ratio_.round(4)}
+      - Cumulative explained variance: {pct(np.sum(pca_2d.explained_variance_ratio_))}
+      - Reconstruction MSE: {mses[2]:.6f}
 
    2. 3D PCA (4D -> 3D):
-      - Explained variance: {pca_3d.explained_variance_ratio}
-      - Cumulative variance: {np.sum(pca_3d.explained_variance_ratio):.4f} (99.98%)
+      - Explained variance ratio: {pca_3d.explained_variance_ratio_.round(4)}
+      - Cumulative explained variance: {pct(np.sum(pca_3d.explained_variance_ratio_))}
+      - Reconstruction MSE: {mses[3]:.6f}
 
    3. 4D PCA (all components):
-      - Explained variance: {pca_4d.explained_variance_ratio}
-      - Cumulative variance: {np.sum(pca_4d.explained_variance_ratio):.4f}
+      - Explained variance ratio: {pca_4d.explained_variance_ratio_.round(4)}
+      - Cumulative explained variance: {pct(np.sum(pca_4d.explained_variance_ratio_))}
+      - Reconstruction MSE: {mses[4]:.6f}
 
-MOST IMPORTANT FEATURES (2D PCA):
-""")
-    for name, imp in importance.items():
-        print(f"      {name:20s}: {imp:.4f}")
+FEATURE RANKING (2D PCA):
+   - by sum of |loadings| (PC1 and PC2 weighted equally): {', '.join(ranking)}
+   - by share of retained variance (variance-weighted):  {', '.join(ranking_weighted)}
 
-    print("""
-CONCLUSIONS:
-   - 2D PCA reduced 4 features to 2 and kept 95.8% of the variance
-   - 3D PCA reduced 4 features to 3 and kept 99.98% of the variance
-   - The Iris classes separate very well in the 2D projection
-   - Petal length and sepal length are the most important features
-
-PCA STEPS:
-   1. Centre:                 X_centered = X - mean(X)
-   2. Covariance matrix:      C = (1/n) * X_centered^T * X_centered
-   3. Eigenvalues/vectors:    C * v = lambda * v
-   4. Sort:                   lambda_1 > lambda_2 > lambda_3 > ...
-   5. Select components:      X_pca = X_centered * W_k
+PCA STEPS (as implemented in models/pca.py):
+   1. Centre:   X_c = X - mean(X)
+   2. SVD:      X_c = U S V^T; the rows of V^T are the eigenvectors of the
+                covariance matrix C = X_c^T X_c / (n - 1)
+   3. Variance: S_i^2 / (n - 1) (the eigenvalues of C), already sorted
+                in descending order
+   4. Project:  X_pca = X_c W_k, where W_k holds the first k axes
 """)
 
     return pca_2d, X_pca_2d, pca_3d, X_pca_3d

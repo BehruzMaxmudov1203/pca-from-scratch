@@ -117,3 +117,14 @@ def test_feature_importance_sums_to_one():
     assert sum(importance.values()) == pytest.approx(1.0)
     expected = np.abs(pca.components).sum(axis=1)
     np.testing.assert_allclose(list(importance.values()), expected / expected.sum())
+
+
+def test_variance_weighted_importance():
+    X = _load("iris", True)
+    pca = PCA(n_components=2).fit(X)
+    weighted = pca.get_feature_importance(weighted=True)
+    expected = (pca.explained_variance_ratio_[:, None] * pca.components_**2).sum(axis=0)
+    np.testing.assert_allclose(weighted, expected / expected.sum())
+    # With all components kept every standardised feature carries the same variance.
+    full = PCA(n_components=4).fit(X).get_feature_importance(weighted=True)
+    np.testing.assert_allclose(full, np.full(4, 0.25), atol=1e-12)
