@@ -1,131 +1,170 @@
-# ============================================
-# pca.py - Principal Component Analysis
-# 0 dan NumPy bilan
-# ============================================
+"""Principal Component Analysis implemented with NumPy.
+
+The principal axes are computed with a singular value decomposition (SVD) of
+the mean-centred data matrix ``X_c = U S V^T``:
+
+* the rows of ``V^T`` are the principal axes (the eigenvectors of the sample
+  covariance matrix ``X_c^T X_c / (n - 1)``);
+* ``S**2 / (n - 1)`` are the corresponding variances (its eigenvalues).
+
+Working on ``X_c`` directly avoids forming the covariance matrix, returns
+orthonormal axes even for rank-deficient data (for example duplicated
+columns) and never produces complex numbers, unlike a general eigensolver
+such as ``np.linalg.eig``.
+"""
 
 import numpy as np
 
 
 class PCA:
-    """
-    Principal Component Analysis - Faqat NumPy
+    """Principal Component Analysis.
 
-    QADAMLAR:
-    1. Markazlashtirish
-    2. Kovariatsiya matritsasi
-    3. Eigenvalues va Eigenvectors
-    4. Saralash
-    5. Komponentalarni tanlash
+    Parameters
+    ----------
+    n_components : int, default=2
+        Number of principal components to keep (clipped to n_features).
+
+    Attributes
+    ----------
+    components_ : ndarray of shape (n_components, n_features)
+        Principal axes (one per row, unit length, mutually orthogonal).
+        The sign of each axis is fixed so that its largest-magnitude loading
+        is positive, which makes the result deterministic.
+    explained_variance_ : ndarray of shape (n_components,)
+        Variance of the data along each axis (``ddof=1``).
+    explained_variance_ratio_ : ndarray of shape (n_components,)
+        Share of the total variance explained by each axis.
+    singular_values_ : ndarray of shape (n_components,)
+    mean_ : ndarray of shape (n_features,)
+    n_components_ : int
+    n_features_in_ : int
+
+    The attributes of earlier versions are kept: ``components`` (shape
+    ``(n_features, n_components)``, i.e. ``components_.T``),
+    ``explained_variance``, ``explained_variance_ratio``, ``mean`` and
+    ``X_centered``.
     """
 
     def __init__(self, n_components=2):
-        """
-        Parameters:
-        -----------
-        n_components : int
-            Saqlanadigan komponentalar soni
-        """
         self.n_components = n_components
         self.components = None
         self.explained_variance = None
         self.explained_variance_ratio = None
         self.mean = None
-        self.X_centered = None  # <-- BU QO'SHILDI
+        self.X_centered = None
 
-    def fit(self, X):
-        """
-        PCA ni o'qitish
-        """
-        # Komponentalar sonini tekshirish va cheklash
-        n_features = X.shape[1]
+    # ------------------------------------------------------------------ #
+    # Fitting and transforming
+    # ------------------------------------------------------------------ #
+    def _resolve_n_components(self, n_samples, n_features):
+        # Earlier behaviour: values above n_features are clipped.
         if self.n_components > n_features:
             self.n_components = n_features
+        return self.n_components
 
-        # 1. Markazlashtirish
-        self.mean = np.mean(X, axis=0)
-        self.X_centered = X - self.mean  # <-- BU SAQLANADI
+    def fit(self, X):
+        """Fit the principal axes on ``X`` of shape (n_samples, n_features)."""
+        X = np.asarray(X, dtype=float)
+        n_samples, n_features = X.shape
+        k = self._resolve_n_components(n_samples, n_features)
 
-        # 2. Kovariatsiya matritsasi
-        n_samples = self.X_centered.shape[0]
-        cov_matrix = (1 / (n_samples - 1)) * np.dot(self.X_centered.T, self.X_centered)
+        # 1. Centre the data.
+        self.mean_ = X.mean(axis=0)
+        X_centered = X - self.mean_
 
-        # 3. Eigenvalues va Eigenvectors
-        eigenvalues, eigenvectors = np.linalg.eig(cov_matrix)
+        # 2. SVD of the centred data (economy size).
+        _, S, Vt = np.linalg.svd(X_centered, full_matrices=False)
 
-        # Kompleks sonlarni haqiqiy songa o'tkazish
-        eigenvalues = np.real(eigenvalues)
-        eigenvectors = np.real(eigenvectors)
+        # 3. Deterministic signs: the largest |loading| of each axis is positive.
+        max_abs_idx = np.argmax(np.abs(Vt), axis=1)
+        signs = np.sign(Vt[np.arange(Vt.shape[0]), max_abs_idx])
+        signs[signs == 0] = 1.0
+        Vt = Vt * signs[:, None]
 
-        # 4. Saralash (kattadan kichikka)
-        idx = np.argsort(eigenvalues)[::-1]
-        eigenvalues = eigenvalues[idx]
-        eigenvectors = eigenvectors[:, idx]
+        # 4. Variances; singular values are already sorted in descending order.
+        variances = S**2 / (n_samples - 1)
+        total_variance = variances.sum()
 
-        # 5. K ta komponentani tanlash
-        self.components = eigenvectors[:, :self.n_components]
-        self.explained_variance = eigenvalues[:self.n_components]
-        self.explained_variance_ratio = eigenvalues[:self.n_components] / np.sum(eigenvalues)
+        self.components_ = Vt[:k]
+        self.singular_values_ = S[:k]
+        self.explained_variance_ = variances[:k]
+        if total_variance > 0:
+            self.explained_variance_ratio_ = variances[:k] / total_variance
+        else:  # constant data: no variance to explain
+            self.explained_variance_ratio_ = np.zeros(k)
+        self.n_components_ = k
+        self.n_features_in_ = n_features
+        self.n_samples_ = n_samples
 
+        # Attribute names used by earlier versions.
+        self.components = self.components_.T
+        self.explained_variance = self.explained_variance_
+        self.explained_variance_ratio = self.explained_variance_ratio_
+        self.mean = self.mean_
+        self.X_centered = X_centered
         return self
 
     def transform(self, X):
-        """
-        Ma'lumotlarni yangi fazaga o'tkazish
-        X_pca = (X - mean) * W
-        """
-        X_centered = X - self.mean
-        return np.dot(X_centered, self.components)
+        """Project ``X`` onto the principal axes: ``(X - mean) @ components_.T``."""
+        X = np.asarray(X, dtype=float)
+        return (X - self.mean_) @ self.components_.T
 
     def fit_transform(self, X):
-        """O'qitish va o'tkazish birgalikda"""
-        self.fit(X)
-        return self.transform(X)
+        """Fit on ``X`` and return its projection."""
+        return self.fit(X).transform(X)
 
     def inverse_transform(self, X_pca):
-        """
-        Qayta tiklash (reconstruction)
-        X_original ≈ X_pca * W^T + mean
-        """
-        return np.dot(X_pca, self.components.T) + self.mean
+        """Map projected data back to the original space.
 
+        ``X_reconstructed = X_pca @ components_ + mean``; exact when all
+        components are kept, a least-squares approximation otherwise.
+        """
+        X_pca = np.asarray(X_pca, dtype=float)
+        return X_pca @ self.components_ + self.mean_
+
+    # ------------------------------------------------------------------ #
+    # Summaries
+    # ------------------------------------------------------------------ #
     def get_cumulative_variance(self):
-        """Kumulativ varians"""
-        return np.cumsum(self.explained_variance_ratio)
+        """Cumulative explained variance ratio."""
+        return np.cumsum(self.explained_variance_ratio_)
 
     def get_feature_importance(self, feature_names=None):
-        """Xususiyatlarning ahamiyati"""
-        importance = np.abs(self.components).sum(axis=1)
+        """Sum of absolute loadings of each feature over the retained components.
+
+        Normalised to sum to 1. Every component counts equally, whatever its
+        explained variance. Returns a ``{name: score}`` dict when
+        ``feature_names`` is given, otherwise an array in feature order.
+        """
+        importance = np.abs(self.components_).sum(axis=0)
         importance = importance / np.sum(importance)
 
         if feature_names is not None:
-            return dict(zip(feature_names, importance))
+            return dict(zip(feature_names, importance, strict=True))
         return importance
 
     def get_info(self):
-        """PCA haqida ma'lumot"""
-        info = {
-            'n_components': self.n_components,
-            'explained_variance': self.explained_variance,
-            'explained_variance_ratio': self.explained_variance_ratio,
+        """Fitted attributes as a dictionary."""
+        return {
+            'n_components': self.n_components_,
+            'explained_variance': self.explained_variance_,
+            'explained_variance_ratio': self.explained_variance_ratio_,
             'cumulative_variance': self.get_cumulative_variance(),
             'components': self.components,
-            'mean': self.mean
+            'mean': self.mean_,
         }
-        return info
 
     def print_summary(self):
-        """PCA natijalarini chiqarish"""
+        """Print the explained variance of each retained component."""
         print("\n" + "=" * 60)
-        print("📊 PCA SUMMARY")
+        print("PCA SUMMARY")
         print("=" * 60)
 
-        print(f"\n✅ PCA ({self.n_components} komponenta):")
-        print(f"   - Explained variance ratio:")
-        for i, ratio in enumerate(self.explained_variance_ratio):
+        print(f"\nPCA ({self.n_components_} components):")
+        print("   - Explained variance ratio:")
+        for i, ratio in enumerate(self.explained_variance_ratio_):
             print(f"      PC{i + 1}: {ratio:.4f}")
 
-        print(f"\n   - Kumulativ varians: {np.sum(self.explained_variance_ratio):.4f}")
+        print(f"\n   - Cumulative explained variance: {np.sum(self.explained_variance_ratio_):.4f}")
+        print(f"   - Projected data shape: ({self.n_samples_}, {self.n_components_})")
 
-        # X_centered mavjud bo'lsa chiqaramiz
-        if self.X_centered is not None:
-            print(f"   - X_pca shape: ({self.X_centered.shape[0]}, {self.n_components})")

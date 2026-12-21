@@ -181,10 +181,8 @@ def manual_pca():
     print(f"   C = \n{cov}")
 
     # QADAM 3: Eigenvalues va Eigenvectors
-    eigenvalues, eigenvectors = np.linalg.eig(cov)
-    # Faqat haqiqiy qismini olish (kompleks sondan qochish)
-    eigenvalues = np.real(eigenvalues)
-    eigenvectors = np.real(eigenvectors)
+    # eigh is meant for symmetric matrices: real eigenvalues, orthonormal eigenvectors
+    eigenvalues, eigenvectors = np.linalg.eigh(cov)
     print(f"\n✅ QADAM 3: Eigenvalues va Eigenvectors")
     print(f"   Eigenvalues: {eigenvalues}")
     print(f"   Eigenvectors:\n{eigenvectors}")
