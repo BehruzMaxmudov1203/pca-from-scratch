@@ -13,6 +13,8 @@ columns) and never produces complex numbers, unlike a general eigensolver
 such as ``np.linalg.eig``.
 """
 
+import numbers
+
 import numpy as np
 
 
@@ -21,8 +23,10 @@ class PCA:
 
     Parameters
     ----------
-    n_components : int, default=2
-        Number of principal components to keep (clipped to n_features).
+    n_components : int or None, default=2
+        Number of principal components to keep. ``None`` keeps
+        ``min(n_samples, n_features)`` components. Must be between 1 and
+        ``min(n_samples, n_features)``.
 
     Attributes
     ----------
@@ -57,15 +61,25 @@ class PCA:
     # Fitting and transforming
     # ------------------------------------------------------------------ #
     def _resolve_n_components(self, n_samples, n_features):
-        # Earlier behaviour: values above n_features are clipped.
-        if self.n_components > n_features:
-            self.n_components = n_features
-        return self.n_components
+        max_components = min(n_samples, n_features)
+        k = self.n_components
+        if k is None:
+            return max_components
+        if isinstance(k, bool) or not isinstance(k, numbers.Integral):
+            raise ValueError(f"n_components must be an integer or None, got {k!r}")
+        if not 1 <= k <= max_components:
+            raise ValueError(
+                f"n_components={k} must be between 1 and min(n_samples, n_features)="
+                f"{max_components}"
+            )
+        return int(k)
 
     def fit(self, X):
         """Fit the principal axes on ``X`` of shape (n_samples, n_features)."""
-        X = np.asarray(X, dtype=float)
+        X = _as_2d_float_array(X)
         n_samples, n_features = X.shape
+        if n_samples < 2:
+            raise ValueError("PCA needs at least 2 samples to estimate variance")
         k = self._resolve_n_components(n_samples, n_features)
 
         # 1. Centre the data.
@@ -104,9 +118,19 @@ class PCA:
         self.X_centered = X_centered
         return self
 
+    def _check_is_fitted(self):
+        if getattr(self, "components_", None) is None:
+            raise RuntimeError("This PCA instance is not fitted yet; call fit(X) first.")
+
     def transform(self, X):
         """Project ``X`` onto the principal axes: ``(X - mean) @ components_.T``."""
-        X = np.asarray(X, dtype=float)
+        self._check_is_fitted()
+        X = _as_2d_float_array(X)
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError(
+                f"X has {X.shape[1]} features, but PCA was fitted with "
+                f"{self.n_features_in_} features"
+            )
         return (X - self.mean_) @ self.components_.T
 
     def fit_transform(self, X):
@@ -119,7 +143,12 @@ class PCA:
         ``X_reconstructed = X_pca @ components_ + mean``; exact when all
         components are kept, a least-squares approximation otherwise.
         """
-        X_pca = np.asarray(X_pca, dtype=float)
+        self._check_is_fitted()
+        X_pca = _as_2d_float_array(X_pca)
+        if X_pca.shape[1] != self.n_components_:
+            raise ValueError(
+                f"X_pca has {X_pca.shape[1]} columns, expected {self.n_components_}"
+            )
         return X_pca @ self.components_ + self.mean_
 
     # ------------------------------------------------------------------ #
@@ -127,6 +156,7 @@ class PCA:
     # ------------------------------------------------------------------ #
     def get_cumulative_variance(self):
         """Cumulative explained variance ratio."""
+        self._check_is_fitted()
         return np.cumsum(self.explained_variance_ratio_)
 
     def get_feature_importance(self, feature_names=None):
@@ -136,15 +166,21 @@ class PCA:
         explained variance. Returns a ``{name: score}`` dict when
         ``feature_names`` is given, otherwise an array in feature order.
         """
+        self._check_is_fitted()
         importance = np.abs(self.components_).sum(axis=0)
         importance = importance / np.sum(importance)
 
         if feature_names is not None:
+            if len(feature_names) != self.n_features_in_:
+                raise ValueError(
+                    f"Expected {self.n_features_in_} feature names, got {len(feature_names)}"
+                )
             return dict(zip(feature_names, importance, strict=True))
         return importance
 
     def get_info(self):
         """Fitted attributes as a dictionary."""
+        self._check_is_fitted()
         return {
             'n_components': self.n_components_,
             'explained_variance': self.explained_variance_,
@@ -156,6 +192,7 @@ class PCA:
 
     def print_summary(self):
         """Print the explained variance of each retained component."""
+        self._check_is_fitted()
         print("\n" + "=" * 60)
         print("PCA SUMMARY")
         print("=" * 60)
@@ -168,3 +205,15 @@ class PCA:
         print(f"\n   - Cumulative explained variance: {np.sum(self.explained_variance_ratio_):.4f}")
         print(f"   - Projected data shape: ({self.n_samples_}, {self.n_components_})")
 
+
+def _as_2d_float_array(X):
+    X = np.asarray(X, dtype=float)
+    if X.ndim != 2:
+        raise ValueError(
+            f"Expected a 2-D array of shape (n_samples, n_features), got shape {X.shape}"
+        )
+    if X.shape[0] == 0 or X.shape[1] == 0:
+        raise ValueError(f"Expected a non-empty 2-D array, got shape {X.shape}")
+    if not np.all(np.isfinite(X)):
+        raise ValueError("Input contains NaN or infinite values")
+    return X
