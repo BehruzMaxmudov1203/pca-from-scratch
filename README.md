@@ -125,7 +125,8 @@ Wine, Breast Cancer and Digits:
 - components and projections agree up to the sign of each axis, and reconstructions agree;
 - with duplicated columns the axes stay orthonormal (`W Wᵀ = I` to 1e-10);
 - the sign convention is deterministic (refitting, or fitting on shuffled rows, gives the same axes);
-- invalid inputs are rejected, and `main.py` runs end to end and reproduces the same metrics file.
+- invalid inputs are rejected, and `main.py` runs end to end and writes identical metrics files on
+  repeated runs.
 
 ## Project structure
 
@@ -158,9 +159,13 @@ pca-from-scratch/
 ## Data
 
 The Iris dataset is loaded at run time from the copy bundled with scikit-learn; it is not stored in
-this repository.
+this repository. Source: Fisher, R. (1936). Iris [Dataset]. UCI Machine Learning Repository.
+https://doi.org/10.24432/C56C76. UCI distributes it under the
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence.
 
 ## Authorship and AI assistance
+
+Author: **Behruz Maxmudov** ([@BehruzMaxmudov1203](https://github.com/BehruzMaxmudov1203)).
 
 The December 2026 revision (SVD-based computation, input validation, corrected console summary and
 components heatmap, tests, CI and this README) was implemented with an AI coding assistant (Claude);
