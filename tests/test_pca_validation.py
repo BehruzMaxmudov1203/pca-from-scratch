@@ -86,3 +86,9 @@ def test_wrong_number_of_feature_names_raises():
 def test_constant_data_has_zero_explained_variance_ratio():
     pca = PCA(n_components=2).fit(np.ones((5, 3)))
     np.testing.assert_array_equal(pca.explained_variance_ratio_, [0.0, 0.0])
+
+
+def test_weighted_importance_on_constant_data_raises():
+    pca = PCA(n_components=2).fit(np.ones((5, 3)))
+    with pytest.raises(ValueError, match="explain no variance"):
+        pca.get_feature_importance(weighted=True)

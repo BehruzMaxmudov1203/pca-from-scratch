@@ -184,7 +184,12 @@ class PCA:
             importance = (self.explained_variance_ratio_[:, None] * self.components_**2).sum(axis=0)
         else:
             importance = np.abs(self.components_).sum(axis=0)
-        importance = importance / np.sum(importance)
+        total = np.sum(importance)
+        if total == 0:
+            raise ValueError(
+                "Feature importance is undefined: the retained components explain no variance."
+            )
+        importance = importance / total
 
         if feature_names is not None:
             if len(feature_names) != self.n_features_in_:
